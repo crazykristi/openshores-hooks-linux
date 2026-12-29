@@ -15,5 +15,5 @@ The launcher can import advisor voices from Stellaris mods that you have yoursel
 
 ## Inspiration
 
-Inspired by the Drydock library hook by [ShadowVolt](https://github.com/ShadowVolt/drydock-soh) (Natcorvus), which first showed that the running client could be extended this way.
+Inspired by the Drydock library hook by [ShadowVolt](https://github.com/ShadowVolt/drydock-soh), which first showed that the running client could be extended this way.
 None of its code is used here.

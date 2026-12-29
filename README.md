@@ -67,7 +67,7 @@ The two folders have to stay beside each other. How to build for Windows is in [
 
 ## Thanks
 
-Inspired by the Drydock library hook by [ShadowVolt](https://github.com/ShadowVolt/drydock-soh) (Natcorvus), which first showed that the running client could be extended this way.
+Inspired by the Drydock library hook by [ShadowVolt](https://github.com/ShadowVolt/drydock-soh), which first showed that the running client could be extended this way.
 
 ## Licence
 
