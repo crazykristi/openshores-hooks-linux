@@ -12,3 +12,8 @@ The launcher uses the Qt 5 (LGPL) and OpenAL of your system; they are not in the
 The small Windows starter contains the runtime of GCC (GPL with the runtime library exception) and of mingw-w64.
 ffmpeg isn't included. On Windows the launcher can download [a build by gyan.dev](https://github.com/GyanD/codexffmpeg) (GPL) with its licence, after a yes.
 The launcher can import advisor voices from Stellaris mods that you have yourself. None are included.
+
+## Inspiration
+
+Inspired by the Drydock library hook by [ShadowVolt](https://github.com/ShadowVolt/drydock-soh) (Natcorvus), which first showed that the running client could be extended this way.
+None of its code is used here.

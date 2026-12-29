@@ -65,6 +65,10 @@ With podman, and a clone of the game's source beside this folder or anywhere els
 
 The two folders have to stay beside each other. How to build for Windows is in [the Windows notes](openshores-memory-hook/WINDOWS.md).
 
+## Thanks
+
+Inspired by the Drydock library hook by [ShadowVolt](https://github.com/ShadowVolt/drydock-soh) (Natcorvus), which first showed that the running client could be extended this way.
+
 ## Licence
 
 Ours is under the MIT licence (`LICENSE`). What comes from others is in [THIRD-PARTY.md](THIRD-PARTY.md); for what comes from the
