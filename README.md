@@ -3,6 +3,8 @@
 Unofficial add-ons for the Linux client of OpenShores **2.0.9.1**, and a launcher to switch them on and off.
 Made by players; not by, or supported by, the makers of the game.
 
+![Three holograms on a ship's bridge: the star map, the sensors and the damage](pictures/holograms.jpg)
+
 ## What it does
 
 - **Live displays:** screens and holograms on a ship's bridge show its real state: star map and galaxy, sensors, weapons, damage.
@@ -15,6 +17,13 @@ Made by players; not by, or supported by, the makers of the game.
 
 Displays, viewscreens and building screens only work in designs that have marked places for them. How to mark them is in
 [the notes of the live displays](openshores-linux-hook/live-displays/README.md).
+
+![A bridge with a viewscreen, wall displays and holograms](pictures/bridge.jpg)
+
+![A city whose buildings have screens](pictures/city.jpg)
+
+The pictures on the buildings come from the player's own folder. They belong to their makers and are not part of this project;
+use what you have the right to use. Star system names have been painted out of the screenshots.
 
 ## Use
 
