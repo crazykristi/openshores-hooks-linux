@@ -42,6 +42,7 @@ namespace {
 struct KnownBuild { const char* id; const char* name; };
 const KnownBuild kKnown[] = {
 	{ "f8266591c6b08ebd974ebab40949342381c9b7f2", "OpenShores 2.0.9.1 (Linux)" },
+	{ "6b2b0b16-038cbfda-030a7000", "OpenShores 2.0.9.1 (Windows)" },
 };
 
 typedef QMap<AuPoint, bool> VoxelMap;
@@ -92,7 +93,7 @@ void Log(const char* format, ...)
 	time_t now = time(0);
 	struct tm t;
 	localtime_r(&now, &t);
-	strftime(when, sizeof when, "%F %T", &t);
+	strftime(when, sizeof when, "%Y-%m-%d %H:%M:%S", &t);
 	fprintf(f, "%s [%d] ", when, int(getpid()));
 	va_list a;
 	va_start(a, format);
@@ -362,6 +363,21 @@ thread_local Session t_session;
 thread_local Silhouette* t_capture = 0;		// Where CaptureVolume puts its copy, when wanted.
 thread_local bool t_captured = false;
 
+#ifdef _WIN32
+// There, Volume is built into its caller. What it measures is what the last Build made, the one without a margin.
+typedef void (*BuildFn)(Silhouette*, const void* faces, float margin);
+BuildFn g_build = 0;
+
+void CaptureBuild(Silhouette* s, const void* faces, float margin)
+{
+	g_build(s, faces, margin);
+	if(t_capture && margin == 0)
+	{
+		*t_capture = *s;		// The images are shared, not copied.
+		t_captured = true;
+	}
+}
+#else
 double CaptureVolume(const Silhouette* s)
 {
 	if(t_capture)
@@ -371,6 +387,7 @@ double CaptureVolume(const Silhouette* s)
 	}
 	return g_volume(s);
 }
+#endif
 
 // The game reads only the map's size, so the map holds one cube and the count.
 void ShowCount(VoxelMap& map, quint64 count)
@@ -470,6 +487,27 @@ struct Client
 	uintptr_t original = 0, originalSize = 0, volume = 0, isInside = 0, extents = 0, vtable = 0, vtableSize = 0;
 };
 
+#ifdef _WIN32
+void ThisClient(Client& c) { c.base = ClientBase(c.buildId); }
+
+bool FindSymbols(Client& c)
+{
+	const std::unordered_map<std::string, uintptr_t>& all = ClientSymbols(c.base);
+	const auto at = [&](const char* name) { const auto i = all.find(name); return i == all.end() ? uintptr_t(0) : i->second; };
+	c.original = at("_ZNK8AuScHull16HullVolumeVoxelsEtRK9AuScPartsR4QMapI7AuPointbEd");
+	c.volume = at("_ZN16AuScSilhouette3d5BuildERK12AuScFaceListf");		// The function whose calls are changed.
+	c.isInside = at("_ZNK16AuScSilhouette3d8IsInsideERK7AuPoint");
+	c.extents = at("_ZNK8AuScHull11HullExtentsER7AuPointS1_");
+	c.vtable = at("_ZTV8AuScHull");
+	c.originalSize = c.original ? ClientFunctionSize(c.original) : 0;
+	uintptr_t next = c.vtable + 0x4000;		// The table ends where the next thing begins.
+	for(const auto& s : all)
+		if(s.second > c.vtable && s.second < next)
+			next = s.second;
+	c.vtableSize = next - c.vtable;
+	return c.original && c.originalSize && c.volume && c.isInside && c.extents && c.vtable;
+}
+#else
 int FindMain(dl_phdr_info* info, size_t, void* data)
 {
 	Client& c = *static_cast<Client*>(data);
@@ -543,6 +581,9 @@ bool FindSymbols(Client& c)
 	return c.original && c.originalSize && c.volume && c.isInside && c.extents && c.vtable && c.vtableSize;
 }
 
+void ThisClient(Client& c) { dl_iterate_phdr(FindMain, &c); }
+#endif
+
 bool WriteMemory(void* at, const void* data, size_t size, int after)
 {
 	const uintptr_t page = sysconf(_SC_PAGESIZE), from = uintptr_t(at) & ~(page - 1);
@@ -561,6 +602,17 @@ void* MakeJump(uintptr_t site, void* target)
 		for(int way = -1; way <= 1; way += 2)
 		{
 			void* want = reinterpret_cast<void*>((site + way * intptr_t(away)) & ~(page - 1));
+#ifdef _WIN32
+			// Windows gives out memory in steps of 64 kB.
+			void* got = VirtualAlloc(reinterpret_cast<void*>(uintptr_t(want) & ~uintptr_t(0xffff)), page, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+			if(!got)
+				continue;
+			unsigned char code[14] = { 0xff, 0x25, 0, 0, 0, 0 };
+			memcpy(code + 6, &target, 8);
+			memcpy(got, code, sizeof code);
+			DWORD before;
+			return VirtualProtect(got, page, PAGE_EXECUTE_READ, &before) ? got : 0;
+#else
 			void* got = mmap(want, page, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
 			if(got == MAP_FAILED)
 				continue;
@@ -576,6 +628,7 @@ void* MakeJump(uintptr_t site, void* target)
 				return got;
 			munmap(got, page);
 			return 0;
+#endif
 		}
 	return 0;
 }
@@ -583,7 +636,7 @@ void* MakeJump(uintptr_t site, void* target)
 void Install()
 {
 	Client c;
-	dl_iterate_phdr(FindMain, &c);
+	ThisClient(c);
 	const char* known = 0;
 	for(const KnownBuild& k : kKnown)
 		if(c.buildId == k.id)
@@ -608,39 +661,46 @@ void Install()
 			slot = reinterpret_cast<uintptr_t*>(a);
 			++entries;
 		}
-	// The one call (e8 rel32) of Volume in it.
-	uintptr_t call = 0;
-	int calls = 0;
+	// The one call (e8 rel32) of Volume in it; on Windows the two of Build.
+#ifdef _WIN32
+	const int wantCalls = 2;
+	void* const capture = reinterpret_cast<void*>(&CaptureBuild);
+	g_build = reinterpret_cast<BuildFn>(c.volume);
+#else
+	const int wantCalls = 1;
+	void* const capture = reinterpret_cast<void*>(&CaptureVolume);
+	g_volume = reinterpret_cast<VolumeFn>(c.volume);
+#endif
+	std::vector<uintptr_t> calls;
 	for(uintptr_t a = c.original; a + 5 <= c.original + c.originalSize; a++)
 	{
 		qint32 rel;
 		memcpy(&rel, reinterpret_cast<void*>(a + 1), 4);
 		if(*reinterpret_cast<unsigned char*>(a) == 0xe8 && a + 5 + rel == c.volume)
-		{
-			call = a;
-			++calls;
-		}
+			calls.push_back(a);
 	}
-	if(entries != 1 || calls != 1)
+	if(entries != 1 || int(calls.size()) != wantCalls)
 	{
-		Log("off: the client's code is not as expected (%d table entries, %d calls)", entries, calls);
+		Log("off: the client's code is not as expected (%d table entries, %d calls)", entries, int(calls.size()));
 		return;
 	}
-	void* jump = MakeJump(call, reinterpret_cast<void*>(&CaptureVolume));
+	void* jump = MakeJump(calls[0], capture);
 	if(!jump)
 	{
 		Log("off: no room for the jump");
 		return;
 	}
 	g_original = reinterpret_cast<HullVolumeVoxelsFn>(c.original);
-	g_volume = reinterpret_cast<VolumeFn>(c.volume);
 	g_isInside = reinterpret_cast<IsInsideFn>(c.isInside);
 	g_hullExtents = reinterpret_cast<HullExtentsFn>(c.extents);
-	const qint32 rel = qint32(intptr_t(jump) - intptr_t(call + 5));
-	if(!WriteMemory(reinterpret_cast<void*>(call + 1), &rel, 4, PROT_READ | PROT_EXEC))
+	for(uintptr_t call : calls)
 	{
-		Log("off: the client's code could not be changed");
-		return;
+		const qint32 rel = qint32(intptr_t(jump) - intptr_t(call + 5));
+		if(!WriteMemory(reinterpret_cast<void*>(call + 1), &rel, 4, PROT_READ | PROT_EXEC))
+		{
+			Log("off: the client's code could not be changed");
+			return;
+		}
 	}
 	const uintptr_t mine = reinterpret_cast<uintptr_t>(&CountHull);
 	if(!WriteMemory(slot, &mine, 8, PROT_READ))

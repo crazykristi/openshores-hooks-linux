@@ -7,12 +7,17 @@
 
 #include "fit.h"
 #include "media.h"
+#include "ffmpeg.h"
 #include "music.h"
 #include "voicepacks.h"
 
 #include <QtWidgets>
 #include <cerrno>
 #include <csignal>
+#ifdef _WIN32
+#include <windows.h>
+#undef interface
+#endif
 
 // Something to choose for a hook. The hook reads the choice from settings.ini itself:
 // options/<the hook's folder>/<id>.
@@ -49,6 +54,9 @@ static QString UserHooks() { return DataDir() + "/hooks"; }
 
 static QString StateDir()
 {
+#ifdef _WIN32
+	return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+#endif
 	const QString state = qEnvironmentVariable("XDG_STATE_HOME");
 	return state.isEmpty() ? QDir::homePath() + "/.local/state" : state;
 }
@@ -75,7 +83,12 @@ static QVector<Hook> FindHooks(QStringList& problems)
 {
 	QMap<QString, Hook> found;
 	const QString app = QCoreApplication::applicationDirPath();
-	for(const QString& root : { app + "/../share/openshores-hooks", UserHooks() })
+#ifdef _WIN32
+	const QString bundled = app + "/hooks";
+#else
+	const QString bundled = app + "/../share/openshores-hooks";
+#endif
+	for(const QString& root : { bundled, UserHooks() })
 		for(const QFileInfo& folder : QDir(root).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot))
 		{
 			const QString json = folder.filePath() + "/hook.json";
@@ -132,7 +145,11 @@ static QString CacheDir() { return QStandardPaths::writableLocation(QStandardPat
 // This program, as it can be started again: the AppImage, whose mount is gone later.
 static QString Myself()
 {
+#ifdef _WIN32
+	const QString image = qEnvironmentVariable("OPENSHORES_HOOK_STARTER");		// It finds the libraries for this program.
+#else
 	const QString image = qEnvironmentVariable("APPIMAGE");
+#endif
 	return image.isEmpty() ? QCoreApplication::applicationFilePath() : image;
 }
 
@@ -158,7 +175,7 @@ static QString ResolveGame(QString path)
 	path = path.trimmed();
 	if(path.startsWith("~/"))
 		path = QDir::homePath() + path.mid(1);
-	for(const char* inside : { "/bin/OpenShores", "/OpenShores" })
+	for(const char* inside : { "/bin/OpenShores", "/OpenShores", "/OpenShores.exe" })
 		if(QFileInfo(path).isDir() && QFileInfo(path + inside).isFile())
 			return QDir::cleanPath(path + inside);
 	return path;
@@ -168,7 +185,11 @@ static QStringList FindGames()
 {
 	const QString data = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
 	// Where OpenShores' own launcher installed it, then its usual place.
-	const QString installed = ReadJson(data + "/OpenShores-Launcher/config.json")["installPath"].toString();
+	QString installed = ReadJson(data + "/OpenShores-Launcher/config.json")["installPath"].toString();
+#ifdef _WIN32
+	if(installed.isEmpty())
+		installed = ReadJson(qEnvironmentVariable("APPDATA") + "/OpenShores-Launcher/config.json")["installPath"].toString();
+#endif
 	QStringList games;
 	for(const QString& folder : { installed, data + "/OpenShores" })
 	{
@@ -184,8 +205,13 @@ static QString CheckGame(const QString& game)
 	QFile f(game);
 	if(!QFileInfo(game).isFile())
 		return "There is no OpenShores program here:\n" + game;
+#ifdef _WIN32
+	if(!f.open(QIODevice::ReadOnly) || f.read(2) != "MZ")
+		return "This isn't a Windows program:\n" + game;
+#else
 	if(!f.open(QIODevice::ReadOnly) || f.read(4) != QByteArray("\x7f" "ELF"))
 		return "This isn't a Linux program:\n" + game;
+#endif
 	if(!QFileInfo(game).isExecutable())
 		return "This file isn't marked as executable:\n" + game;
 	return {};
@@ -201,6 +227,12 @@ static bool KnowsExp(const QString& game)
 // gone. Renamed into place, so a game that still uses the old copy keeps it.
 static QString CacheLibrary(const Hook& h, QString& error)
 {
+#ifdef _WIN32
+	// Here it is in a folder that stays, and a library in use can't be replaced.
+	if(h.library.contains(';'))
+		error = "A hook's path can't have a semicolon in it:\n" + h.library;
+	return QDir::cleanPath(h.library);
+#endif
 	const QString dir = CacheDir();
 	const QString target = dir + "/" + h.id + ".so";
 	if(target.contains(' ') || target.contains(':'))
@@ -272,7 +304,11 @@ public:
 		m_ExpNote = Text("This game build doesn't know -exp and will ignore it. Update the game first.");
 		m_Env = new QLineEdit(m_Settings.value("env").toString());
 		m_Env->setObjectName("env");
+#ifdef _WIN32
+		m_Env->setPlaceholderText("Optional");
+#else
 		m_Env->setPlaceholderText("Optional, for example DRI_PRIME=1");
+#endif
 		auto envLabel = new QLabel("Environment variables");
 		envLabel->setBuddy(m_Env);
 		start->addWidget(m_Exp);
@@ -503,6 +539,18 @@ private:
 		m_Media->changed = [this, state] {
 			state->setText(MediaState(*m_Media));
 			state->setToolTip(m_Media->Folder());
+#ifdef _WIN32
+			// Once: after a no there is still the button beside the videos.
+			if(m_Media->WantsFfmpeg() && !m_Settings.value("ffmpeg-asked", false).toBool())
+			{
+				m_Settings.setValue("ffmpeg-asked", true);
+				m_Settings.sync();
+				QTimer::singleShot(0, this, [this] {
+					if(AskForFfmpeg(QApplication::activeModalWidget() ? QApplication::activeModalWidget() : this))
+						m_Media->Look();
+				});
+			}
+#endif
 		};
 		m_Media->SetFolder(m_Settings.value(where, DataDir() + "/media").toString());
 		m_Media->changed();
@@ -571,7 +619,7 @@ private:
 	void Browse()
 	{
 		const QString path = QFileDialog::getOpenFileName(this, "Choose the OpenShores program",
-				QFileInfo(ResolveGame(m_Game->currentText())).path(), "OpenShores (OpenShores);;All files (*)");
+				QFileInfo(ResolveGame(m_Game->currentText())).path(), "OpenShores (OpenShores OpenShores.exe);;All files (*)");
 		if(!path.isEmpty())
 			m_Game->setEditText(path);
 	}
@@ -608,8 +656,10 @@ private:
 			env.remove(name);
 		// The game steers by moving the pointer back to the middle of its window. A Wayland window
 		// can't do that, and the view keeps turning; through X11 (XWayland) it can.
+#ifndef _WIN32
 		if(!env.value("DISPLAY").isEmpty())
 			env.insert("QT_QPA_PLATFORM", "xcb");
+#endif
 		for(const QString& item : QProcess::splitCommand(m_Env->text()))
 		{
 			const int at = item.indexOf('=');
@@ -638,10 +688,25 @@ private:
 				}
 			h.logStart = QFileInfo(StateDir() + "/" + h.log).size();
 		}
+#ifdef _WIN32
+		// Qt in the game loads our plugin, and that the hooks. Others, like Drydock's, stay.
+		env.remove("OPENSHORES_HOOKS");
+		if(!preload.isEmpty())
+		{
+			const auto add = [&](const char* name, const QString& what, const char* between) {
+				const QString now = env.value(name);
+				if(!now.split(between).contains(what))
+					env.insert(name, now.isEmpty() ? what : what + between + now); };
+			env.insert("OPENSHORES_HOOKS", preload.join(';'));
+			add("QT_PLUGIN_PATH", QDir::toNativeSeparators(QCoreApplication::applicationDirPath() + "/plugins"), ";");
+			add("QT_QPA_GENERIC_PLUGINS", "openshoreshooks", ",");
+		}
+#else
 		if(env.contains("LD_PRELOAD"))		// From the environment field.
 			preload << env.value("LD_PRELOAD");
 		if(!preload.isEmpty())
 			env.insert("LD_PRELOAD", preload.join(':'));
+#endif
 
 		Save();
 		if(!TellGame(m_Hooks))
@@ -673,8 +738,18 @@ private:
 		for(Hook& h : m_Hooks)
 			if(h.launched && !h.log.isEmpty())
 				ShowState(h);
+#ifdef _WIN32
+		if(HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, DWORD(m_Pid)))
+		{
+			const bool runs = WaitForSingleObject(process, 0) == WAIT_TIMEOUT;
+			CloseHandle(process);
+			if(runs)
+				return;
+		}
+#else
 		if(kill(pid_t(m_Pid), 0) == 0 || errno == EPERM)
 			return;
+#endif
 		m_Timer.stop();
 		m_Launch->setEnabled(true);
 		m_Status->setText(m_Started.elapsed() > 10000 ? "OpenShores has closed."
@@ -761,7 +836,11 @@ int main(int argc, char** argv)
 	QApplication app(argc, argv);
 	app.setApplicationName("OpenShores Hook Launcher");
 	app.setDesktopFileName("openshores-hook-launcher");
+	#ifdef _WIN32
+	app.setWindowIcon(QIcon(QCoreApplication::applicationDirPath() + "/openshores-hook-launcher.png"));
+#else
 	app.setWindowIcon(QIcon(QCoreApplication::applicationDirPath() + "/../share/icons/hicolor/256x256/apps/openshores-hook-launcher.png"));
+#endif
 	Window w;
 	w.show();
 	return app.exec();

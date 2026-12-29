@@ -27,6 +27,7 @@ public:
 	void Look();
 	const QVector<MediaFile>& Files() const { return m_Files; }
 	bool Busy() const { return m_Busy; }
+	bool WantsFfmpeg() const;					// There are videos, and no ffmpeg to read them.
 	std::function<void()> changed;
 
 private:
@@ -56,6 +57,7 @@ private:
 	QLineEdit* m_Folder;
 	QListWidget* m_List;
 	QLabel* m_State;
+	QPushButton* m_Get;
 	std::function<void()> m_Before;		// Who was told until now.
 };
 

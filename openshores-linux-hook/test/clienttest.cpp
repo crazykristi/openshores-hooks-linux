@@ -33,6 +33,17 @@ const void* openshores_hook_last_parts();
 #pragma weak openshores_hook_fallbacks
 #pragma weak openshores_hook_last_parts
 
+#ifdef _WIN32
+static uintptr_t Symbol(const char* name)
+{
+	const std::unordered_map<std::string, uintptr_t>& all = ClientSymbols(uintptr_t(GetModuleHandleA(0)));
+	const auto i = all.find(name);
+	if(i != all.end())
+		return i->second;
+	printf("the client has no %s\n", name);
+	_exit(3);
+}
+#else
 static uintptr_t Symbol(const char* name)
 {
 	static uintptr_t base = 0;
@@ -58,6 +69,7 @@ static uintptr_t Symbol(const char* name)
 	printf("the client has no %s\n", name);
 	exit(3);
 }
+#endif
 
 static double Seconds()
 {
@@ -81,9 +93,11 @@ static long PeakMB()
 
 static int TestMain(int argc, char** argv, char**)
 {
+#ifndef _WIN32
 	setvbuf(stdout, 0, _IOLBF, 0);
 	static int one = 1;
 	QCoreApplication app(one, argv);
+#endif
 	if(!openshores_hook_enabled || !openshores_hook_enabled())
 	{
 		printf("the hook is off; see hook.log\n");
@@ -152,6 +166,9 @@ static int TestMain(int argc, char** argv, char**)
 	_exit(bad || !tested ? 1 : 0);
 }
 
+#ifdef _WIN32
+#include "testmain.h"
+#else
 // The client's start calls this with its main; ours goes in instead, after the
 // client's own global objects are made.
 extern "C" __attribute__((visibility("default"))) int __libc_start_main(int (*)(int, char**, char**), int argc, char** argv,
@@ -160,3 +177,4 @@ extern "C" __attribute__((visibility("default"))) int __libc_start_main(int (*)(
 	typedef int (*Start)(int (*)(int, char**, char**), int, char**, void (*)(void), void (*)(void), void (*)(void), void*);
 	return reinterpret_cast<Start>(dlsym(RTLD_NEXT, "__libc_start_main"))(TestMain, argc, argv, init, fini, rtld, stack);
 }
+#endif

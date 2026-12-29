@@ -157,7 +157,11 @@ static int People(const Client& c, char** argv)
 	if(!FindSymbols(c.base, s, 6) || !g_npcCtor)
 		return 1;
 	static int one = 1;
+#ifndef _WIN32
 	new QCoreApplication(one, argv);
+#else
+	(void)one;
+#endif
 	void* data = calloc(1, 32 << 20);
 	void* global = calloc(1, 32 << 20);
 	reinterpret_cast<void (*)(void*)>(s[0].at)(data);
@@ -476,7 +480,7 @@ static void TestDrive(Ride& r, const roads::P& player, double seconds, double no
 static int TestMain(int, char** argv, char**)
 {
 	Client c;
-	dl_iterate_phdr(FindMain, &c);
+	ThisClient(c);
 	Symbol s[] = { { "_ZN13AuGeoRoadDirtC1ERK10AuGlobeLLFfS2_ffbPK21DeConstructionProcess", 0 } };
 	int bad = 1;
 	if(FindSymbols(c.base, s, 1))
@@ -514,6 +518,9 @@ static int TestMain(int, char** argv, char**)
 	_exit(bad != 0);
 }
 
+#ifdef _WIN32
+#include "testmain.h"
+#else
 extern "C" __attribute__((visibility("default"))) int __libc_start_main(int (*main_)(int, char**, char**), int argc, char** argv,
 		void (*init)(void), void (*fini)(void), void (*rtld)(void), void* stack)
 {
@@ -525,3 +532,4 @@ extern "C" __attribute__((visibility("default"))) int __libc_start_main(int (*ma
 	typedef int (*Start)(int (*)(int, char**, char**), int, char**, void (*)(void), void (*)(void), void (*)(void), void*);
 	return reinterpret_cast<Start>(dlsym(RTLD_NEXT, "__libc_start_main"))(TestMain, argc, argv, init, fini, rtld, stack);
 }
+#endif

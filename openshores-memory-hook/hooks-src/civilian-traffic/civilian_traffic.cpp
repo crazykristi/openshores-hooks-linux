@@ -65,7 +65,13 @@
 
 namespace {
 
+#ifdef _WIN32
+const char* const kBuildId = "6b2b0b16-038cbfda-030a7000";		// OpenShores 2.0.9.1 (Windows)
+#define CLIENT "OpenShores 2.0.9.1 (Windows)"
+#else
 const char* const kBuildId = "f8266591c6b08ebd974ebab40949342381c9b7f2";		// OpenShores 2.0.9.1 (Linux)
+#define CLIENT "OpenShores 2.0.9.1 (Linux)"
+#endif
 const size_t kNpcSize = 0xb90;				// What the client itself allocates for a DaNpc.
 const unsigned int kFirstId = 0xffff0000u;	// Ids for the model cache only.
 const double kHighestFeet = 100;			// Of the player over the ground; higher up there are no civilians.
@@ -113,7 +119,7 @@ void Log(const char* format, ...)
 	time_t now = time(0);
 	struct tm t;
 	localtime_r(&now, &t);
-	strftime(when, sizeof when, "%F %T", &t);
+	strftime(when, sizeof when, "%Y-%m-%d %H:%M:%S", &t);
 	fprintf(f, "%s [%d] ", when, int(getpid()));
 	va_list a;
 	va_start(a, format);
@@ -1713,6 +1719,9 @@ struct Client
 	std::string buildId;
 };
 
+#ifdef _WIN32
+void ThisClient(Client& c) { c.base = ClientBase(c.buildId); }
+#else
 int FindMain(dl_phdr_info* info, size_t, void* data)
 {
 	Client& c = *static_cast<Client*>(data);
@@ -1740,10 +1749,19 @@ int FindMain(dl_phdr_info* info, size_t, void* data)
 	return 1;
 }
 
+void ThisClient(Client& c) { dl_iterate_phdr(FindMain, &c); }
+#endif
+
 struct Symbol { const char* name; uintptr_t at; };
 
 bool FindSymbols(uintptr_t base, Symbol* wanted, int count)
 {
+#ifdef _WIN32
+	const std::unordered_map<std::string, uintptr_t>& all = ClientSymbols(base);
+	for(int w = 0; w < count; w++)
+		if(all.count(wanted[w].name))
+			wanted[w].at = all.find(wanted[w].name)->second;
+#else
 	const int fd = open("/proc/self/exe", O_RDONLY | O_CLOEXEC);
 	struct stat st;
 	if(fd < 0)
@@ -1767,6 +1785,7 @@ bool FindSymbols(uintptr_t base, Symbol* wanted, int count)
 					wanted[w].at = base + sym[k].st_value;
 	}
 	munmap(map, st.st_size);
+#endif
 	for(int w = 0; w < count; w++)
 		if(!wanted[w].at)
 		{
@@ -1797,7 +1816,7 @@ struct Patch { size_t slot; uintptr_t expected; uintptr_t mine; void* original; 
 void Install()
 {
 	Client c;
-	dl_iterate_phdr(FindMain, &c);
+	ThisClient(c);
 	if(c.buildId != kBuildId)
 	{
 		Log("off: this client build is not known (build id %s)", c.buildId.c_str());
@@ -1882,7 +1901,7 @@ void Install()
 		table[p.slot] = p.mine;
 	}
 	mprotect(reinterpret_cast<void*>(low), high - low, PROT_READ);
-	Log("on: civilian traffic, step 7 (up to %d people and %d vehicles on the streets), OpenShores 2.0.9.1 (Linux)", kMostPeople, kMostRides);
+	Log("on: civilian traffic, step 7 (up to %d people and %d vehicles on the streets), " CLIENT, kMostPeople, kMostRides);
 }
 
 __attribute__((constructor)) void Start()

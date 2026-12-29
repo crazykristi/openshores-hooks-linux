@@ -1,19 +1,30 @@
-# A Windows version: notes
+# The Windows version: notes
 
-Not started. What is needed first: the Windows client 2.0.9.1 (its program folder), and somebody with Windows to test.
+For the Windows client 2.0.9.1, built 2026-12-22 (build `6b2b0b16-038cbfda-030a7000`: time stamp, checksum and size of its .exe).
+On any other build the hooks stay off. Tried by a player in Proton, on the server; not yet on real Windows, and not in a real fight.
 
-## Requirements
+## How it works
 
-- **Missing dependencies are named, all of them at once.** When the launcher or a hook can't start on Windows, the message
-  lists every required thing that is missing, not only the first: its name, what it is for, and where to get it. Windows' own
-  message names one DLL at a time, or none ("The specified module could not be found"), so the launcher checks before it starts
-  the game, and must itself be able to start without them (linked statically, or a small starter that checks first).
-- To check: the Visual C++ runtime, each Qt 5 DLL and plugin that is used (and that it is the version and build of the game's own),
-  OpenAL, the game itself and that its build is a known one, 64 bits. `ffmpeg` is optional: only videos need it, and the message says so.
-- The same list goes to the log, and into the readme and the release notes.
-- Test it by taking the dependencies away one by one, and all together.
+- The game loads `openshoreshooks.dll` as a Qt plugin, asked for through the environment; that loads the chosen hooks. No file of the game changes.
+- The client is built with GCC and has its symbol table, so the hooks find its functions by name, as on Linux.
+  `windows/shim/compat.h` has the Linux calls the hooks use. Classes have the same layout in both clients.
+- "OpenShores Hook Launcher.exe" is a small starter that needs only Windows itself. It checks everything, names all that is missing in one
+  message, and otherwise starts `app/launcher.exe`, which uses the game's own Qt.
 
-## What carries over
+- Videos need ffmpeg. `src/ffmpeg.cpp` asks yes or no and downloads a fixed release, checked against its SHA-256; for a newer one, change address,
+  size and checksum there. `windows/ffmpegtest.cpp` tests it with real downloads.
 
-- With only Qt, without the client's addresses: the settings in the game, the launcher, voices, music and pictures.
-- To be found again in the Windows program: every function and position in memory that the other hooks use.
+## Building
+
+The game's source must be that of commit 3be114c, unpacked in `build/game-source-3be114c`. The compiler (the game's own) takes long to make. In this folder:
+
+    podman build -t hazeron-mingw-qt5 windows
+    RUN="podman run --rm --security-opt label=disable -v $PWD:/m:ro -v $PWD/../openshores-linux-hook:/hook:ro -v $PWD/build:/out hazeron-mingw-qt5"
+    $RUN bash /m/windows/hooks.sh /m/build/game-source-3be114c /hook/live-displays /out/win-hooks
+    $RUN bash /m/windows/launcher.sh /hook/live-displays /out/win-launcher
+    windows/package.sh build/win-hooks build/win-launcher build/windows/OpenShores-Hook-Launcher
+
+## Tests
+
+The Linux tests also run inside the Windows client: built as a DLL with `windows/shim/testmain.h`, loaded after the hook, with `HOOKTEST` and
+`HOOKTEST_OUT` set. Run them one at a time where they change settings: the settings file is shared.

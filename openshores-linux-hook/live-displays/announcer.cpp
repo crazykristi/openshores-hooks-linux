@@ -7,8 +7,13 @@
 #include <dlfcn.h>
 
 // voices/voices.pak, in the library itself: the hook launcher copies only that.
+#ifdef _WIN32
+__asm__(".section .rdata,\"dr\"\n.balign 16\n.global live_voices\nlive_voices:\n.incbin \"" LIVE_VOICES "\"\n"
+		".global live_voices_end\nlive_voices_end:\n.byte 0\n.text\n");
+#else
 __asm__(".section .rodata\n.balign 16\n.global live_voices\n.hidden live_voices\nlive_voices:\n.incbin \"" LIVE_VOICES "\"\n"
 		".global live_voices_end\n.hidden live_voices_end\nlive_voices_end:\n.byte 0\n.previous\n");
+#endif
 extern "C" const char live_voices[], live_voices_end[];
 
 namespace live {

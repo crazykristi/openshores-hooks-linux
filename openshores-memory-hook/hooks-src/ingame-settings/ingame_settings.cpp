@@ -16,7 +16,12 @@ QString SettingsFile() { return QStandardPaths::writableLocation(QStandardPaths:
 void Log(const QString& text)
 {
 	const QString state = QString::fromLocal8Bit(qgetenv("XDG_STATE_HOME"));
-	const QString dir = (state.isEmpty() ? QDir::homePath() + "/.local/state" : state) + "/openshores-ingame-settings";
+#ifdef _WIN32
+	const QString usual = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+#else
+	const QString usual = QDir::homePath() + "/.local/state";
+#endif
+	const QString dir = (state.isEmpty() ? usual : state) + "/openshores-ingame-settings";
 	QDir().mkpath(dir);
 	QFile f(dir + "/hook.log");
 	if(f.open(QIODevice::Append))
@@ -45,6 +50,15 @@ bool Start(const QString& program, const QStringList& arguments)
 	p.setProgram(program);
 	p.setArguments(arguments);
 	return p.startDetached();
+}
+
+bool OpenFolder(const QString& folder)
+{
+#ifdef _WIN32
+	return QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
+#else
+	return Start("xdg-open", QStringList(folder));
+#endif
 }
 
 QString PickFolder(QWidget* parent, const QString& title, QString from)
@@ -214,7 +228,7 @@ private:
 			const QString folder = Read(key, usual).toString();
 			if(prepared)
 				prepare();
-			else if(!QDir().mkpath(folder) || !Start("xdg-open", QStringList(folder)))
+			else if(!QDir().mkpath(folder) || !OpenFolder(folder))
 				Log("the folder couldn't be opened"); });
 		QHBoxLayout* row = new QHBoxLayout;
 		row->addWidget(change);
@@ -374,7 +388,7 @@ private:
 void Begin()
 {
 	// Programs that the game starts have this library too.
-	if(QFileInfo("/proc/self/exe").symLinkTarget().section('/', -1) != "OpenShores")
+	if(QFileInfo(QCoreApplication::applicationFilePath()).fileName().section(".exe", 0, 0) != "OpenShores")
 		return;
 	QTimer::singleShot(0, qApp, [] {
 		if(!qobject_cast<QApplication*>(qApp))

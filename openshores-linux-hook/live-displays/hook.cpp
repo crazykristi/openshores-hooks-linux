@@ -61,7 +61,13 @@
 
 namespace {
 
+#ifdef _WIN32
+const char* const kBuildId = "6b2b0b16-038cbfda-030a7000";		// OpenShores 2.0.9.1 (Windows)
+#define CLIENT "OpenShores 2.0.9.1 (Windows)"
+#else
 const char* const kBuildId = "f8266591c6b08ebd974ebab40949342381c9b7f2";		// OpenShores 2.0.9.1 (Linux)
+#define CLIENT "OpenShores 2.0.9.1 (Linux)"
+#endif
 const size_t kShipSize = 0x1cb8;			// What the client itself allocates for a DaSc.
 const double kRepaintSeconds = .4;
 const double kSearchSeconds = 10;			// A design being edited can change under the same id.
@@ -91,7 +97,7 @@ void Write(const char* file, const char* format, va_list a)
 	time_t now = time(0);
 	struct tm t;
 	localtime_r(&now, &t);
-	strftime(when, sizeof when, "%F %T", &t);
+	strftime(when, sizeof when, "%Y-%m-%d %H:%M:%S", &t);
 	fprintf(f, "%s [%d] ", when, int(getpid()));
 	vfprintf(f, format, a);
 	fputc('\n', f);
@@ -2394,6 +2400,9 @@ struct Client
 	std::string buildId;
 };
 
+#ifdef _WIN32
+void ThisClient(Client& c) { c.base = ClientBase(c.buildId); }
+#else
 int FindMain(dl_phdr_info* info, size_t, void* data)
 {
 	Client& c = *static_cast<Client*>(data);
@@ -2421,10 +2430,19 @@ int FindMain(dl_phdr_info* info, size_t, void* data)
 	return 1;
 }
 
+void ThisClient(Client& c) { dl_iterate_phdr(FindMain, &c); }
+#endif
+
 struct Symbol { const char* name; void* to; uintptr_t at; };
 
 bool FindSymbols(uintptr_t base, Symbol* wanted, int count)
 {
+#ifdef _WIN32
+	const std::unordered_map<std::string, uintptr_t>& all = ClientSymbols(base);
+	for(int w = 0; w < count; w++)
+		if(all.count(wanted[w].name))
+			wanted[w].at = all.find(wanted[w].name)->second;
+#else
 	const int fd = open("/proc/self/exe", O_RDONLY | O_CLOEXEC);
 	struct stat st;
 	if(fd < 0)
@@ -2448,6 +2466,7 @@ bool FindSymbols(uintptr_t base, Symbol* wanted, int count)
 					wanted[w].at = base + sym[k].st_value;
 	}
 	munmap(map, st.st_size);
+#endif
 	for(int w = 0; w < count; w++)
 		if(!wanted[w].at)
 		{
@@ -2487,7 +2506,7 @@ bool Replace(uintptr_t* slot, uintptr_t with)
 void Install()
 {
 	Client c;
-	dl_iterate_phdr(FindMain, &c);
+	ThisClient(c);
 	if(c.buildId != kBuildId)
 	{
 		Log("off: this client build is not known (build id %s)", c.buildId.c_str());
@@ -2650,7 +2669,7 @@ void Install()
 	*slot = uintptr_t(&RenderLast);
 	mprotect(reinterpret_cast<void*>(from), length, PROT_READ);
 	g_on = true;
-	Log("on: live displays, OpenShores 2.0.9.1 (Linux)");
+	Log("on: live displays, " CLIENT);
 }
 
 __attribute__((constructor)) void Start()

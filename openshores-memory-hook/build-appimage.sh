@@ -33,7 +33,7 @@ fi
 # The hull volume hook is built from its own project, with that project's flags; its folder isn't changed.
 podman run --rm --network=none --security-opt label=disable \
 	-v "$PWD:/work" -v "$LINUX_HOOK:/hook:ro" -w /work "$IMAGE" bash -euc '
-	g++ -std=c++17 -O2 -fPIC -Wall -Wextra -I/hook/live-displays $(pkg-config --cflags Qt5Widgets) src/main.cpp src/voicepacks.cpp src/stellaris.cpp src/media.cpp src/music.cpp \
+	g++ -std=c++17 -O2 -fPIC -Wall -Wextra -I/hook/live-displays $(pkg-config --cflags Qt5Widgets) src/main.cpp src/voicepacks.cpp src/stellaris.cpp src/media.cpp src/ffmpeg.cpp src/music.cpp \
 		-o build/AppDir/usr/bin/openshores-hook-launcher -s $(pkg-config --libs Qt5Widgets) -ldl -pthread &
 	mkdir /tmp/hook && cp -r /hook/src /hook/test /hook/build.sh /tmp/hook/ && /tmp/hook/build.sh
 	cp /tmp/hook/build/libopenshores-hook.so build/AppDir/usr/share/openshores-hooks/hull-volume/

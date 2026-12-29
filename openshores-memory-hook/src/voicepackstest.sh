@@ -5,7 +5,7 @@ cd "$(dirname "$(readlink -f "$0")")/.."
 IMAGE="${IMAGE:-localhost/hazeron-linux-qt5}"; HOOK="$(readlink -f ../openshores-linux-hook)"
 mkdir -p "$1" build/test/bin build/test/share; T="$(mktemp -d "$1/run.XXXX")"
 podman run --rm --network=none --security-opt label=disable -v "$PWD:/work" -v "$HOOK:/hook:ro" -w /work "$IMAGE" bash -euc '
-	g++ -std=c++17 -O1 -g -fPIC -Wall -Wextra -Wno-deprecated-declarations -I/hook/live-displays $(pkg-config --cflags Qt5Widgets) src/voicepackstest.cpp src/voicepacks.cpp src/stellaris.cpp src/media.cpp src/music.cpp \
+	g++ -std=c++17 -O1 -g -fPIC -Wall -Wextra -Wno-deprecated-declarations -I/hook/live-displays $(pkg-config --cflags Qt5Widgets) src/voicepackstest.cpp src/voicepacks.cpp src/stellaris.cpp src/media.cpp src/ffmpeg.cpp src/music.cpp \
 		-o build/test/bin/voicepackstest $(pkg-config --libs Qt5Widgets) -ldl -pthread'
 rm -rf build/test/share/openshores-hooks; cp -r hooks build/test/share/openshores-hooks
 for h in build/test/share/openshores-hooks/*/; do touch "$h$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["library"])' "$h/hook.json")"; done

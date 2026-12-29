@@ -4,7 +4,12 @@
 #include "folderpicker.h"
 #include "wavfile.h"
 
+#ifdef _WIN32
+#include <windows.h>
+#undef PlaySound
+#else
 #include <dlfcn.h>
+#endif
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wall"
@@ -280,11 +285,19 @@ bool SavePack(const QString& root, const QString& name, const QString& was, Pack
 // Through OpenAL, which the game needs too.
 static QString PlaySound(const QByteArray& sound, int rate)
 {
+#ifdef _WIN32
+	static HMODULE al = LoadLibraryA("OpenAL32.dll");
+#else
 	static void* al = dlopen("libopenal.so.1", RTLD_NOW);
+#endif
 	static unsigned int source = 0, buffer = 0;
 	if(!al)
 		return "OpenAL isn't installed.";
+#ifdef _WIN32
+	const auto get = [](const char* name) { return reinterpret_cast<void*>(GetProcAddress(al, name)); };
+#else
 	const auto get = [](const char* name) { return dlsym(al, name); };
+#endif
 	if(!source)
 	{
 		void* device = reinterpret_cast<void* (*)(const char*)>(get("alcOpenDevice"))(nullptr);

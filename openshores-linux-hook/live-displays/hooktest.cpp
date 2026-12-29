@@ -70,6 +70,17 @@ extern "C" SHOWN int live_test_galaxy(int);
 #pragma weak live_test_galaxy
 #pragma weak live_test_sensors
 
+#ifdef _WIN32
+static uintptr_t Symbol(const char* name)
+{
+	const std::unordered_map<std::string, uintptr_t>& all = ClientSymbols(uintptr_t(GetModuleHandleA(0)));
+	const auto i = all.find(name);
+	if(i != all.end())
+		return i->second;
+	printf("the client has no %s\n", name);
+	_exit(3);
+}
+#else
 static uintptr_t Symbol(const char* name)
 {
 	static uintptr_t base = 0;
@@ -95,6 +106,18 @@ static uintptr_t Symbol(const char* name)
 	printf("the client has no %s\n", name);
 	_exit(3);
 }
+#endif
+
+// The same numbers on every system: which stars are in sight depends on them.
+static int Rand()
+{
+	static quint32 state = 2026;
+	state = state * 1103515245u + 12345u;
+	return int(state >> 1);
+}
+#undef RAND_MAX
+#define RAND_MAX 0x7fffffff
+#define rand Rand
 
 static int Fail(const char* what)
 {
@@ -198,6 +221,8 @@ static int TestMap(AuOpenGLFunctions& gl, QOpenGLFramebufferObject& target, cons
 				{
 					AuStarMapSystem system;
 					system.m_Loc = AuPoint(random(), random(), random());
+					if(!x && !y && !z && i % 3 == 0 && i && i < 10)		// The chosen ones: near each other, so in sight.
+						system.m_Loc = i == 3 ? AuPoint(2.2, 1.4, 1.5) : i == 6 ? AuPoint(.5, .3, .4) : AuPoint(-1.6, 2, -.8);
 					system.m_Name = i % 2 ? QString("Q%1B'WX%2'KZ'b").arg(next % 9).arg(i) : QString("%1 %2").arg(names[(next + i) % 12]).arg(next % 90 + 10);
 					if(rand() % 5 < 2)
 						system.m_InfoBits = AuStarMapSystem::Explored;
@@ -876,7 +901,7 @@ static int TestDamage(AuOpenGLFunctions& gl, QOpenGLFramebufferObject& target, c
 // Hides the names that are coordinates, or shows them, as the launcher does.
 static void Hide(bool on)
 {
-	const QString folder = QString::fromUtf8(qgetenv("XDG_CONFIG_HOME")) + "/openshores-hook-launcher";
+	const QString folder = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/openshores-hook-launcher";
 	QDir().mkpath(folder);
 	{
 		QSettings settings(folder + "/settings.ini", QSettings::IniFormat);
@@ -914,18 +939,23 @@ static int TestHiding()
 	check(same, "names that somebody gave stay");
 	check(hidden("Example Sector (12.5, -3, 0)") == "Example Sector (-, -, -)", "the coordinates of a sector: " + hidden("Example Sector (12.5, -3, 0)"));
 	Dl_info in, on;
+#ifdef _WIN32
+	void* at = *ClientImport("_ZN8QPainter8drawTextERK7QPointFRK7QString");
+	void* rect = *ClientImport("_ZN8QPainter8drawTextERK5QRectiRK7QStringPS0_");
+#else
 	void* at = dlsym(RTLD_DEFAULT, "_ZN8QPainter8drawTextERK7QPointFRK7QString");
 	void* rect = dlsym(RTLD_DEFAULT, "_ZN8QPainter8drawTextERK5QRectiRK7QStringPS0_");
+#endif
 	check(at && rect && dladdr(at, &in) && dladdr(rect, &on) && strstr(in.dli_fname, "live-displays") && strstr(on.dli_fname, "live-displays"), "what the client paints as text goes through the hook");
-	const auto ink = [](const QString& text, bool box) {
+	const auto ink = [at, rect](const QString& text, bool box) {		// As the client calls them.
 		QImage image(300, 60, QImage::Format_ARGB32);
 		image.fill(Qt::black);
 		QPainter p(&image);
 		p.setPen(Qt::white);
 		if(box)
-			p.drawText(QRect(0, 0, 300, 60), Qt::AlignCenter, text);
+			reinterpret_cast<void (*)(QPainter*, const QRect&, int, const QString&, QRect*)>(rect)(&p, QRect(0, 0, 300, 60), Qt::AlignCenter, text, 0);
 		else
-			p.drawText(QPointF(20, 40), text);
+			reinterpret_cast<void (*)(QPainter*, const QPointF&, const QString&)>(at)(&p, QPointF(20, 40), text);
 		p.end();
 		int n = 0;
 		for(int y = 0; y < 60; y++)
@@ -1021,9 +1051,17 @@ static int TestMedia(AuOpenGLFunctions& gl, QOpenGLFramebufferObject& target, co
 
 static int TestMain(int argc, char** argv, char**)
 {
+#ifdef _WIN32
+	setvbuf(stdout, 0, _IONBF, 0);
+#else
 	setvbuf(stdout, 0, _IOLBF, 0);
+#endif
 	static int one = 1;
+#ifndef _WIN32
 	QApplication app(one, argv);
+#else
+	(void)one;
+#endif
 	if(argc < 3)
 		Fail("usage: hooktest.sh ship.SoH FOLDER");
 	if(!live_test_on || !live_test_on())
@@ -1166,9 +1204,13 @@ static int TestMain(int argc, char** argv, char**)
 	_exit(bad ? 1 : 0);
 }
 
+#ifdef _WIN32
+#include "testmain.h"
+#else
 extern "C" __attribute__((visibility("default"))) int __libc_start_main(int (*)(int, char**, char**), int argc, char** argv,
 		void (*init)(void), void (*fini)(void), void (*rtld)(void), void* stack)
 {
 	typedef int (*Start)(int (*)(int, char**, char**), int, char**, void (*)(void), void (*)(void), void (*)(void), void*);
 	return reinterpret_cast<Start>(dlsym(RTLD_NEXT, "__libc_start_main"))(TestMain, argc, argv, init, fini, rtld, stack);
 }
+#endif

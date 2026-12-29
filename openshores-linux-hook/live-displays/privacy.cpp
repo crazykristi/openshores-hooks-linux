@@ -53,7 +53,9 @@ QString Hidden(const QString& text)
 // The two functions with which the client paints text, its navigator's screen too. This library is loaded before Qt.
 #define EXPORT extern "C" __attribute__((visibility("default")))
 
+#ifndef _WIN32
 EXPORT void live_draw_text_in(QPainter* p, const QRect& r, int flags, const QString& text, QRect* bounds) __asm__("_ZN8QPainter8drawTextERK5QRectiRK7QStringPS0_");
+#endif
 EXPORT void live_draw_text_in(QPainter* p, const QRect& r, int flags, const QString& text, QRect* bounds)
 {
 	typedef void (*Draw)(QPainter*, const QRect&, int, const QString&, QRect*);
@@ -62,7 +64,9 @@ EXPORT void live_draw_text_in(QPainter* p, const QRect& r, int flags, const QStr
 		draw(p, r, flags, live::Hiding() ? live::Hidden(text) : text, bounds);
 }
 
+#ifndef _WIN32
 EXPORT void live_draw_text_at(QPainter* p, const QPointF& at, const QString& text) __asm__("_ZN8QPainter8drawTextERK7QPointFRK7QString");
+#endif
 EXPORT void live_draw_text_at(QPainter* p, const QPointF& at, const QString& text)
 {
 	typedef void (*Draw)(QPainter*, const QPointF&, const QString&);
@@ -70,3 +74,10 @@ EXPORT void live_draw_text_at(QPainter* p, const QPointF& at, const QString& tex
 	if(draw)
 		draw(p, at, live::Hiding() ? live::Hidden(text) : text);
 }
+
+#ifdef _WIN32
+// There, a name belongs to one library: the client's own calls are sent here instead. Not those of Qt itself, nor of this library.
+static const bool s_ours = ReplaceImport("_ZN8QPainter8drawTextERK5QRectiRK7QStringPS0_", reinterpret_cast<void*>(&live_draw_text_in)) &
+		ReplaceImport("_ZN8QPainter8drawTextERK7QPointFRK7QString", reinterpret_cast<void*>(&live_draw_text_at));
+EXPORT int live_test_imports() { return s_ours; }
+#endif

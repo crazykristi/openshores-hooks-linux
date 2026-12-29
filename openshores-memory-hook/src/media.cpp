@@ -1,4 +1,5 @@
 #include "media.h"
+#include "ffmpeg.h"
 #include "fit.h"
 #include "folderpicker.h"
 
@@ -129,10 +130,14 @@ bool FromPicture(const QString& from, const QString& to, const std::atomic<bool>
 
 bool FromFilm(const QString& from, const QString& to, const std::atomic<bool>& stop, QString* error)
 {
-	const QString ffmpeg = QStandardPaths::findExecutable("ffmpeg");
+	const QString ffmpeg = FfmpegPath();
 	if(ffmpeg.isEmpty())
 	{
+#ifdef _WIN32
+		*error = "videos need ffmpeg: see \"Download ffmpeg…\" below";
+#else
 		*error = "videos need ffmpeg: install it with your system's software manager";
+#endif
 		return false;
 	}
 	Writer out(to);
@@ -340,6 +345,12 @@ void MediaLibrary::Look()
 	});
 }
 
+bool MediaLibrary::WantsFfmpeg() const
+{
+	return !m_Busy && std::any_of(m_Files.begin(), m_Files.end(), [](const MediaFile& f) { return !f.ok && kFilms.contains(QFileInfo(f.path).suffix().toLower()); })
+			&& FfmpegPath().isEmpty();
+}
+
 MediaDialog::MediaDialog(QWidget* parent, MediaLibrary& library, std::function<void(const QString&)> moved) : QDialog(parent), m_Library(library)
 {
 	setWindowTitle("Building screens");
@@ -378,6 +389,12 @@ MediaDialog::MediaDialog(QWidget* parent, MediaLibrary& library, std::function<v
 	m_List->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 	auto bottom = new QHBoxLayout;
 	bottom->addWidget(m_State, 1);
+	m_Get = new QPushButton("Download ffmpeg…");
+	connect(m_Get, &QPushButton::clicked, this, [this] {
+		if(AskForFfmpeg(this))
+			m_Library.Look();
+	});
+	bottom->addWidget(m_Get);
 	bottom->addWidget(close);
 	auto layout = new QVBoxLayout(this);
 	layout->addLayout(row);
@@ -412,4 +429,9 @@ void MediaDialog::Fill()
 		m_List->addItem(QFileInfo(f.path).fileName() + "  –  " + f.state);
 	m_List->verticalScrollBar()->setValue(at);
 	m_State->setText(MediaState(m_Library));
+#ifdef _WIN32
+	m_Get->setVisible(m_Library.WantsFfmpeg());
+#else
+	m_Get->hide();
+#endif
 }
