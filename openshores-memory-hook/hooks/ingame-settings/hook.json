@@ -1,0 +1,23 @@
+{
+  "name": "Settings in the game",
+  "description": "Adds a tab “Hooks” to the game's own Settings window (Shift+F12), with the choices of this launcher. A key of its own opens it at once.",
+  "library": "libingame-settings.so",
+  "log": "openshores-ingame-settings/hook.log",
+  "default": true,
+  "options": [
+    {
+      "id": "hotkey",
+      "name": "Key",
+      "page": "Play",
+      "group": "Settings in the game",
+      "help": "Opens and closes the tab “Hooks” of the game's Settings window.",
+      "default": "Ctrl+F11",
+      "choices": [
+        { "value": "Ctrl+F11", "name": "Ctrl+F11" },
+        { "value": "Alt+F11", "name": "Alt+F11" },
+        { "value": "Ctrl+Shift+F11", "name": "Ctrl+Shift+F11" },
+        { "value": "off", "name": "None" }
+      ]
+    }
+  ]
+}

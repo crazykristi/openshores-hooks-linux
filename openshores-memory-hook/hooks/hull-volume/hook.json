@@ -1,0 +1,7 @@
+{
+  "name": "Fast hull volume",
+  "description": "Preview, Finalize and Refresh Obstructions count the hull volume of big ships in seconds instead of minutes, with the same result.",
+  "library": "libopenshores-hook.so",
+  "log": "openshores-linux-hook/hook.log",
+  "default": true
+}

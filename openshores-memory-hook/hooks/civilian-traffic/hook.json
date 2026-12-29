@@ -1,0 +1,53 @@
+{
+  "name": "Civilian traffic (experiment)",
+  "description": "People walk the streets of the city around you, with cars, motorbikes, bicycles and now and then a helicopter. They wear suits where the air is bad, and space fighters fly where there is none. Only you see and hear them, and they can't be targeted.",
+  "library": "libcivilian-traffic.so",
+  "log": "openshores-civilian-traffic/hook.log",
+  "default": false,
+  "options": [
+    {
+      "id": "people",
+      "name": "People",
+      "page": "Cities",
+      "group": "Civilian traffic",
+      "default": "30",
+      "choices": [
+        { "value": "0", "name": "None" },
+        { "value": "10", "name": "Few (10)" },
+        { "value": "20", "name": "Some (20)" },
+        { "value": "30", "name": "Many (30)" },
+        { "value": "50", "name": "Busy (50)" },
+        { "value": "80", "name": "Crowded (80)" },
+        { "value": "120", "name": "Packed (120)" }
+      ]
+    },
+    {
+      "id": "vehicles",
+      "name": "Vehicles",
+      "page": "Cities",
+      "group": "Civilian traffic",
+      "default": "10",
+      "choices": [
+        { "value": "0", "name": "None" },
+        { "value": "3", "name": "Few (3)" },
+        { "value": "6", "name": "Some (6)" },
+        { "value": "10", "name": "Many (10)" },
+        { "value": "15", "name": "Busy (15)" },
+        { "value": "25", "name": "Heavy (25)" },
+        { "value": "40", "name": "Rush hour (40)" }
+      ]
+    },
+    {
+      "id": "aircraft",
+      "name": "Aircraft",
+      "page": "Cities",
+      "group": "Civilian traffic",
+      "help": "At most this many are around you at once. There are fewer by themselves where your computer can't keep up.",
+      "default": "on",
+      "choices": [
+        { "value": "on", "name": "Now and then" },
+        { "value": "off", "name": "None" }
+      ]
+    }
+  ]
+}

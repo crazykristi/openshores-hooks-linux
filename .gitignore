@@ -1,0 +1,5 @@
+build/
+*.AppImage
+*.wav
+*.log
+__pycache__/

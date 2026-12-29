@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=OpenShores Hook Launcher
+Comment=Start OpenShores with hooks
+Exec=openshores-hook-launcher
+Icon=openshores-hook-launcher
+Categories=Game;

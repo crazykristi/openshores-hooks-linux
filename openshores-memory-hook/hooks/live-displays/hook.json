@@ -1,0 +1,147 @@
+{
+  "name": "Live displays",
+  "description": "Bridge displays, hologram pads and an announcer aboard ships, screens on buildings with your own pictures and videos, and your own background music. Only you see and hear them, and nothing is sent to the server.",
+  "library": "liblive-displays.so",
+  "log": "openshores-live-displays/hook.log",
+  "default": true,
+  "options": [
+    {
+      "id": "announcer",
+      "name": "Voice",
+      "page": "Aboard ships",
+      "group": "Announcer",
+      "help": "Speaks up in a fight, aboard any ship. You can change it while the game runs.",
+      "default": "tactical",
+      "choices": [
+        { "value": "off", "name": "Off" },
+        { "value": "tactical", "name": "Battle command (calm)" },
+        { "value": "overmind", "name": "Overmind (sinister)" },
+        { "value": "ship", "name": "Ship's computer (terse)" },
+        { "value": "droid", "name": "Assassin droid (helpful)" },
+        { "value": "comic", "name": "Stand-up comic (fed up)" },
+        { "value": "station", "name": "Space station (cheerful)" },
+        { "value": "empire", "name": "Imperial officer (cold)" }
+      ],
+      "packs": {
+        "folder": "voice-packs",
+        "lines": [
+          { "id": "online", "name": "The announcer starts", "group": "On board", "stellaris": ["sample", "battle_control_online"] },
+          { "id": "aboard", "name": "You come aboard a ship", "group": "On board", "stellaris": ["~situation_log"] },
+          { "id": "incoming-fire", "name": "The ship is hit", "group": "Combat", "stellaris": ["station_under_attack", "spaceport_under_attack", "~construction_ship_under_attack", "our_base_is_under_attack"] },
+          { "id": "missile", "name": "A missile is on its way", "group": "Combat", "stellaris": ["enemy_fleet_approaching", "~evade_hostile_fleet", "~warning_enemy_air_armada_detected"] },
+          { "id": "weapons", "name": "The ship's weapons fire", "group": "Combat", "stellaris": ["hostile_fleet_engaged", "~air_strike_initiated"] },
+          { "id": "turrets", "name": "The turrets fire", "group": "Combat", "stellaris": ["~hostile_station_engaged", "~alien_spaceport_engaged"] },
+          { "id": "hostile", "name": "An enemy is on the sensors", "group": "Combat", "stellaris": ["hostile_fleet_detected", "fleet_detected", "alien_vessel_encountered", "warning_enemy_fleet_detected"] },
+          { "id": "combat-over", "name": "The fight is over", "group": "Combat", "stellaris": ["enemy_invasion_defeated", "~invasion_success", "you_are_victorious", "mission_accomplished"] },
+          { "id": "shields-half", "name": "Shields at 50%", "group": "Shields and hull" },
+          { "id": "shields-low", "name": "Shields at 20%", "group": "Shields and hull" },
+          { "id": "shields-down", "name": "Shields down", "group": "Shields and hull", "stellaris": ["~military_station_lost", "~base_defenses_offline"] },
+          { "id": "shields-up", "name": "Shields up", "group": "Shields and hull", "stellaris": ["~ships_upgraded", "~unit_upgraded"] },
+          { "id": "hull-75", "name": "Hull at 75%", "group": "Shields and hull" },
+          { "id": "hull-50", "name": "Hull at 50%", "group": "Shields and hull" },
+          { "id": "hull-25", "name": "Hull at 25%", "group": "Shields and hull" },
+          { "id": "hull-10", "name": "Hull at 10%", "group": "Shields and hull", "stellaris": ["~fleet_destroyed", "~critical_unit_lost"] },
+          { "id": "drive-damaged", "name": "Maneuver drive damaged", "group": "Damage" },
+          { "id": "power-damaged", "name": "Power plant damaged", "group": "Damage" },
+          { "id": "weapons-damaged", "name": "A weapon damaged", "group": "Damage" },
+          { "id": "sensors-damaged", "name": "Sensors damaged", "group": "Damage", "stellaris": ["~observation_post_lost"] },
+          { "id": "ftl-damaged", "name": "FTL drive damaged", "group": "Damage", "stellaris": ["~wormhole_station_lost"] },
+          { "id": "power-lost", "name": "Power lost", "group": "Damage" },
+          { "id": "life-support", "name": "Life support lost", "group": "Damage" },
+          { "id": "decompression", "name": "A room loses its air", "group": "Damage" },
+          { "id": "fuel-25", "name": "Fuel at 25%", "group": "Voyage" },
+          { "id": "fuel-10", "name": "Fuel at 10%", "group": "Voyage" },
+          { "id": "alert-red", "name": "Red alert", "group": "Voyage", "stellaris": ["enemy_declared_war", "~establishing_battlefield_control_stand_by"] },
+          { "id": "alert-yellow", "name": "Yellow alert", "group": "Voyage", "stellaris": ["~unidentified_object"] },
+          { "id": "alert-green", "name": "Alert over", "group": "Voyage" },
+          { "id": "warp-on", "name": "Entering warp", "group": "Voyage" },
+          { "id": "warp-off", "name": "Leaving warp", "group": "Voyage" }
+        ]
+      }
+    },
+    {
+      "id": "announcer-volume",
+      "name": "Volume",
+      "page": "Aboard ships",
+      "group": "Announcer",
+      "default": "80",
+      "choices": [
+        { "value": "20", "name": "20%" },
+        { "value": "40", "name": "40%" },
+        { "value": "60", "name": "60%" },
+        { "value": "80", "name": "80%" },
+        { "value": "100", "name": "100%" }
+      ]
+    },
+    {
+      "id": "system-names",
+      "name": "Unnamed systems",
+      "page": "Aboard ships",
+      "group": "Star map",
+      "help": "Hiding them keeps the codes of unnamed star systems out of your recordings.",
+      "default": "shown",
+      "choices": [
+        { "value": "shown", "name": "Show their code" },
+        { "value": "hide-unnamed", "name": "Hide (for recording)" }
+      ]
+    },
+    {
+      "id": "viewscreens",
+      "name": "Viewscreens",
+      "page": "Aboard ships",
+      "group": "Viewscreens",
+      "help": "Walls that show what is outside, in ships that have them. The outside is drawn once more for it: choose half the size if the game gets slow.",
+      "default": "full",
+      "choices": [
+        { "value": "full", "name": "Sharp" },
+        { "value": "half", "name": "Half size (faster)" },
+        { "value": "off", "name": "Off (a picture of stars)" }
+      ]
+    },
+    {
+      "id": "media-seconds",
+      "name": "Show",
+      "page": "Cities",
+      "group": "Screens on buildings",
+      "help": "Each screen shuffles your files by itself and picks those that fit its shape first. Screens near each other never show the same one.",
+      "default": "10",
+      "media": "media-folder",
+      "choices": [
+        { "value": "0", "name": "Off" },
+        { "value": "5", "name": "Each picture 5 s" },
+        { "value": "10", "name": "Each picture 10 s" },
+        { "value": "20", "name": "Each picture 20 s" },
+        { "value": "30", "name": "Each picture 30 s" },
+        { "value": "60", "name": "Each picture 60 s" }
+      ]
+    },
+    {
+      "id": "music",
+      "name": "Volume",
+      "page": "Music",
+      "group": "Background music",
+      "help": "Plays your own music in the game and changes it with the situation. It gets softer when the announcer speaks. You can change the volume and the files while the game runs.",
+      "default": "40",
+      "music": {
+        "folder": "music-folder",
+        "places": [
+          { "id": "combat", "name": "In a fight" },
+          { "id": "danger", "name": "Danger: an alert, or an enemy on the sensors" },
+          { "id": "warp", "name": "Warp or wormhole travel" },
+          { "id": "ship", "name": "Aboard a ship" },
+          { "id": "city", "name": "In a city" },
+          { "id": "planet", "name": "On a planet, away from cities" },
+          { "id": "", "name": "Anywhere else, and where there is none above" }
+        ]
+      },
+      "choices": [
+        { "value": "0", "name": "Off" },
+        { "value": "20", "name": "20%" },
+        { "value": "40", "name": "40%" },
+        { "value": "60", "name": "60%" },
+        { "value": "80", "name": "80%" },
+        { "value": "100", "name": "100%" }
+      ]
+    }
+  ]
+}

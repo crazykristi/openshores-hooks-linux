@@ -1,0 +1,11 @@
+#!/bin/sh
+# Uses the system's Qt 5, as the game does.
+HERE="$(dirname "$(readlink -f "$0")")"
+APP="$HERE/usr/bin/openshores-hook-launcher"
+if ldd "$APP" 2>/dev/null | grep -q 'not found'; then
+	MESSAGE="Qt 5 is missing. OpenShores needs it too: install your distribution's Qt 5 package (qt5-qtbase, qt5-base or libqt5widgets5)."
+	echo "$MESSAGE" >&2
+	notify-send "OpenShores Hook Launcher" "$MESSAGE" 2>/dev/null
+	exit 1
+fi
+exec "$APP" "$@"

@@ -1,0 +1,9 @@
+3e51cd794befdc5b|data/designs/auscparts.cpp|quint32 AuScHull::HullVolumeVoxels(
+6bf61d5f10bbfbff|data/designs/auscparts.cpp|quint32 AuScParts::HullVolume() const
+d2b9c5c31ddd9f9f|data/designs/auscparts.cpp|quint32 AuScParts::HullVolume(QProgressDialog
+6de6860cdef4d14c|data/designs/auscparts.cpp|bool AuScHull::HullExtents(AuPoint& min, AuPoint& max) const
+a7e46be5f825a05a|data/designs/auscdesign.cpp|void AuScDesign::FinalizePreview()
+a0002bc5a366e973|math/auscsilhouette.h|
+d9a4762c82744368|math/auscsilhouette.cpp|
+720cbe95462234ba|math/aupoint.h|
+66c9312076e90419|math/aumatrix4x4.h|
